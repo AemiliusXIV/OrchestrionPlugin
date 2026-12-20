@@ -11,7 +11,7 @@ You can search for tracks by name or by assorted metadata, such as zone, instanc
 ## Installation
 In-game, go to **ESC → Dalamud Settings → Experimental → Custom Plugin Repositories** and add:
 ```
-https://aemiliusxiv.github.io/DalamudPlugins/pluginmaster.json
+https://plugins.aemiliusxiv.com/pluginmaster.json
 ```
 Orchestrion Aria will then appear in your Plugin Installer and update automatically when new releases are published.
 
