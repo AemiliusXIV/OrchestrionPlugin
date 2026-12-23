@@ -1,4 +1,5 @@
 using CheapLoc;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Services;
 using Orchestrion.BGMSystem;
 using Orchestrion.InnSystem;
@@ -153,7 +154,7 @@ public static class BGMManager
         var currentChanged = oldSong != newSong;
         var secondChanged = oldSecondSong != newSecondSong;
         
-        var newHasReplacement = Configuration.Instance.SongReplacements.TryGetValue(newSong, out var newSongReplacement);
+        var newHasReplacement = Configuration.Instance.SongReplacements.TryGetValue(newSong, out var newSongReplacement) && !ReplacementsPaused;
         var newSecondHasReplacement = Configuration.Instance.SongReplacements.TryGetValue(newSecondSong, out var newSecondSongReplacement);
         
         if (currentChanged)
@@ -363,7 +364,7 @@ public static class BGMManager
         if (PlayingSongId == 0) return;
         DalamudApi.PluginLog.Debug($"[Stop] Stopping playing {_bgmController.PlayingSongId}...");
 
-        if (Configuration.Instance.SongReplacements.TryGetValue(_bgmController.CurrentSongId, out var replacement))
+        if (!ReplacementsPaused && Configuration.Instance.SongReplacements.TryGetValue(_bgmController.CurrentSongId, out var replacement))
         {
             DalamudApi.PluginLog.Debug($"[Stop] Song ID {_bgmController.CurrentSongId} has a replacement of {replacement.ReplacementId}...");
 
@@ -382,6 +383,31 @@ public static class BGMManager
         // If there was no replacement involved, we don't need to do anything else, just stop
         InvokeSongChanged(PlayingSongId, CurrentSongId, second, second, oldPlayedByOrch: true, playedByOrch: false);
         _bgmController.SetSong(0);
+    }
+
+    private static bool ReplacementsPaused =>
+        DalamudApi.Condition[ConditionFlag.OccupiedInCutSceneEvent] &&
+        (Configuration.Instance.DisableInCutscenes || Configuration.Instance.DisableReplacementsInCutscenes);
+
+    public static void EnterCutscene()
+    {
+        if (PlayingSongId == 0) return;
+        if (Configuration.Instance.DisableInCutscenes ||
+            (Configuration.Instance.DisableReplacementsInCutscenes && _isPlayingReplacement))
+            Stop();
+    }
+
+    /// <summary>
+    /// Picks the replacement up again if the same song is still on after the cutscene.
+    /// A different song gets its replacement through HandleSongChanged.
+    /// </summary>
+    public static void LeaveCutscene()
+    {
+        if (!Configuration.Instance.DisableInCutscenes && !Configuration.Instance.DisableReplacementsInCutscenes) return;
+        if (PlayingSongId != 0) return;
+        if (!Configuration.Instance.SongReplacements.TryGetValue(CurrentSongId, out var replacement)) return;
+        if (replacement.ReplacementId == SongReplacementEntry.NoChangeId) return;
+        Play(replacement.ReplacementId, isReplacement: true);
     }
 
     private static void InvokeSongChanged(int oldSongId, int newSongId, int oldSecondSongId, int newSecondSongId, bool oldPlayedByOrch, bool playedByOrch)

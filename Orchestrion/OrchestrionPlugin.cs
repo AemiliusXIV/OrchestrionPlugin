@@ -220,10 +220,12 @@ public unsafe class OrchestrionPlugin : IDalamudPlugin, IDisposable
 		var oldInCutscene = _inCutscene;
 		_inCutscene = DalamudApi.Condition[ConditionFlag.OccupiedInCutSceneEvent];
 
-		if (!_inCutscene || oldInCutscene) return;
+		if (_inCutscene == oldInCutscene) return;
 
-		if (Configuration.Instance.DisableInCutscenes || Configuration.Instance.DisableReplacementsInCutscenes)
-			BGMManager.Stop();
+		if (_inCutscene)
+			BGMManager.EnterCutscene();
+		else
+			BGMManager.LeaveCutscene();
 	}
 
 	private unsafe void OnLogMessage(RaptureLogModule* thisPtr, uint logMessageId, uint value)
