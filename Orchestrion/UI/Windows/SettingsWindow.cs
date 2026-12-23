@@ -27,7 +27,7 @@ public class SettingsWindow : Window
     private bool _importPlaylists = true;
     private string? _importSuccessMessage = null;
 
-	public SettingsWindow() : base("Orchestrion Settings###orchsettings", ImGuiWindowFlags.NoCollapse)
+	public SettingsWindow() : base("Orchestrion Aria Settings###orchsettings", ImGuiWindowFlags.NoCollapse)
     {
         SizeCondition = ImGuiCond.FirstUseEver;
     }
@@ -37,7 +37,7 @@ public class SettingsWindow : Window
         Size = ImGuiHelpers.ScaledVector2(720, 520);
     }
 
-    private static void Checkbox(string text, Func<bool> get, Action<bool> set, Action<bool> onChange = null)
+    private static void Checkbox(string text, Func<bool> get, Action<bool> set, Action<bool> onChange = null, string tooltip = null)
     {
         var value = get();
         var backup = value;
@@ -46,10 +46,13 @@ public class SettingsWindow : Window
             set(value);
             Configuration.Instance.Save();
         }
+        var hovered = ImGui.IsItemHovered();
         if (value != backup)
             onChange?.Invoke(value);
         ImGui.SameLine();
         ImGui.TextWrapped(text);
+        if (tooltip != null && (hovered || ImGui.IsItemHovered()))
+            ImGui.SetTooltip(tooltip);
     }
 
     private static void DropDown(string text,
@@ -100,7 +103,7 @@ public class SettingsWindow : Window
 
     public override void Draw()
 	{
-        // ── General Settings ──────────────────────────────────────────────────
+        // General Settings
         using (OrchestrionPlugin.LargeFont.Push())
             ImGui.Text(Loc.Localize("GeneralSettings", "General Settings"));
 
@@ -153,7 +156,9 @@ public class SettingsWindow : Window
 
         Checkbox("Suppress the in-game furnishing notification when an estate orchestrion changes track",
             () => Configuration.Instance.DisableFurnishingMessages,
-            b => Configuration.Instance.DisableFurnishingMessages = b);
+            b => Configuration.Instance.DisableFurnishingMessages = b,
+            tooltip: "Only makes a difference while \"Now playing\" messages in chat are switched off.\n" +
+                     "With those on, the game's own message is always hidden, so you don't see every song twice.");
 
         if (!BGMAddressResolver.StreamingEnabled)
         {
@@ -191,7 +196,7 @@ public class SettingsWindow : Window
         ImGui.Separator();
         ImGui.Spacing();
 
-        // ── Mini Player Settings ──────────────────────────────────────────────
+        // Mini Player Settings
         using (OrchestrionPlugin.LargeFont.Push())
             ImGui.Text(Loc.Localize("MiniPlayerSettings", "Mini Player Settings"));
 
@@ -225,7 +230,7 @@ public class SettingsWindow : Window
         ImGui.Separator();
         ImGui.Spacing();
 
-        // ── Quick Save Settings ───────────────────────────────────────────────
+        // Quick Save Settings
         using (OrchestrionPlugin.LargeFont.Push())
             ImGui.Text("Quick Save Settings");
 
@@ -288,7 +293,7 @@ public class SettingsWindow : Window
         ImGui.SameLine();
         ImGui.TextUnformatted("Target playlist (auto-created on first save if missing)");
 
-        // Secondary action — only shown when two-action mode is on
+        // Only shown when two-action mode is on
         if (Configuration.Instance.QuickSaveTwoActionMode)
         {
             ImGui.Spacing();
@@ -318,7 +323,7 @@ public class SettingsWindow : Window
         ImGui.Separator();
         ImGui.Spacing();
 
-        // ── Localization Settings ─────────────────────────────────────────────
+        // Localization Settings
         using (OrchestrionPlugin.LargeFont.Push())
             ImGui.Text(Loc.Localize("LocSettings", "Localization Settings"));
 
@@ -386,7 +391,7 @@ public class SettingsWindow : Window
         ImGui.Separator();
         ImGui.Spacing();
 
-        // ── Local Library Settings ────────────────────────────────────────────
+        // Local Library Settings
         using (OrchestrionPlugin.LargeFont.Push())
             ImGui.Text("Local Library Settings");
 
@@ -470,7 +475,7 @@ public class SettingsWindow : Window
             Process.Start(new ProcessStartInfo { FileName = dir, UseShellExecute = true });
         }
 
-        // ── Import from Orchestrion ───────────────────────────────────────────
+        // Import from Orchestrion
         // Lazy-load the import preview once
         if (!_importPreviewLoaded)
         {
@@ -572,7 +577,7 @@ public class SettingsWindow : Window
                 }
 
                 ImGui.SameLine();
-                if (ImGui.SmallButton("Already done — don't show again##orchimportdismiss"))
+                if (ImGui.SmallButton("Already done, don't show again##orchimportdismiss"))
                 {
                     Configuration.Instance.HasCompletedImport = true;
                     Configuration.Instance.Save();
@@ -669,7 +674,7 @@ public class SettingsWindow : Window
                             _importSuccessMessage = $"Import complete: {summary}.";
                             DalamudApi.NotificationManager.AddNotification(new Notification
                             {
-                                Title   = "Orchestrion Aria — Import",
+                                Title   = "Orchestrion Aria: Import",
                                 Content = _importSuccessMessage,
                                 Type    = NotificationType.Success,
                             });
@@ -680,7 +685,7 @@ public class SettingsWindow : Window
                         {
                             DalamudApi.NotificationManager.AddNotification(new Notification
                             {
-                                Title   = "Orchestrion Aria — Import",
+                                Title   = "Orchestrion Aria: Import",
                                 Content = "Import failed. Check the Dalamud log for details.",
                                 Type    = NotificationType.Error,
                             });

@@ -53,7 +53,6 @@ public class Configuration : IPluginConfiguration
     public bool CopyLocalSongsToStorage { get; set; } = true;
     public bool LocalSongsAtTop { get; set; } = false;
 
-    /// <summary>When true, local songs are recorded in the History tab alongside game tracks.</summary>
     public bool HistoryIncludeLocalSongs { get; set; } = true;
 
     /// <summary>
@@ -81,12 +80,8 @@ public class Configuration : IPluginConfiguration
     /// </summary>
     public bool HasCompletedImport { get; set; } = false;
 
-    // ── Quick Save ────────────────────────────────────────────────────────────
-
-    /// <summary>When true, a [Save] link is appended to song echo chat messages.</summary>
     public bool QuickSaveShowInChat { get; set; } = true;
 
-    /// <summary>When true, a Quick Save button appears in the Player component.</summary>
     public bool QuickSaveShowInPlayer { get; set; } = true;
 
     /// <summary>
@@ -107,16 +102,12 @@ public class Configuration : IPluginConfiguration
     /// <summary>Label shown for the secondary action link/button.</summary>
     public string QuickSaveSecondaryLabel { get; set; } = "♥";
 
-    /// <summary>When true, a confirmation echo is printed after each save.</summary>
     public bool QuickSaveConfirmationEcho { get; set; } = true;
 
-    /// <summary>When true, a summary of saved songs is printed on territory change.</summary>
     public bool QuickSaveTerritoryChangeSummary { get; set; } = true;
 
-    /// <summary>When true, the primary quick-save playlist is cleared when exiting the game.</summary>
     public bool QuickSaveClearOnLogout { get; set; } = true;
 
-    /// <summary>When true, the primary quick-save playlist is also cleared on character switch.</summary>
     public bool QuickSaveClearOnCharacterSwitch { get; set; } = false;
 
     /// <summary>

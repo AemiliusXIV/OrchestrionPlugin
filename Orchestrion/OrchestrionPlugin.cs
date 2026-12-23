@@ -134,10 +134,10 @@ public unsafe class OrchestrionPlugin : IDalamudPlugin, IDisposable
 
 		if (originalLoaded)
 		{
-			// Warn every time — this is an active conflict that needs resolving.
+			// Every time, because the conflict is still there
 			DalamudApi.NotificationManager.AddNotification(new Dalamud.Interface.ImGuiNotification.Notification
 			{
-				Title   = "Orchestrion Aria — Conflict detected",
+				Title   = "Orchestrion Aria: Conflict detected",
 				Content = "An older version of Orchestrion is also active. " +
 				          "Please disable it in /xlplugins to avoid audio conflicts. " +
 				          "Once disabled, you can import your settings from the Orchestrion Aria Settings window.",
@@ -151,7 +151,7 @@ public unsafe class OrchestrionPlugin : IDalamudPlugin, IDisposable
 		{
 			DalamudApi.NotificationManager.AddNotification(new Dalamud.Interface.ImGuiNotification.Notification
 			{
-				Title   = "Orchestrion Aria — Import available",
+				Title   = "Orchestrion Aria: Import available",
 				Content = "Original Orchestrion settings found. Open the Settings window to import your song replacements and playlists.",
 				Type    = Dalamud.Interface.ImGuiNotification.NotificationType.Info,
 			});
@@ -283,7 +283,7 @@ public unsafe class OrchestrionPlugin : IDalamudPlugin, IDisposable
 
 	private void ClientStateOnLogin()
 	{
-		// Login fired after a Logout — this is a character switch, not a full exit.
+		// A login after a logout is a character switch, not a full exit
 		if (_logoutPending && Configuration.Instance.QuickSaveClearOnCharacterSwitch)
 			ClearListenLaterPlaylist();
 		_logoutPending = false;

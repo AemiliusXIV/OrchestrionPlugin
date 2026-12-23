@@ -30,7 +30,7 @@ public partial class MainWindow : Window, IDisposable
 	private static readonly string _noChange = Loc.Localize("NoChange", "Do not change BGM");
 	private static readonly string _secAgo = Loc.Localize("SecondsAgo", "{0}s ago");
 	private static readonly string _minAgo = Loc.Localize("MinutesAgo", "{0}m ago");
-	private const string BaseName = "Orchestrion###Orchestrion";
+	private const string BaseName = "Orchestrion Aria###Orchestrion";
 
 	private readonly OrchestrionPlugin _orch;
 	private readonly RenderableSongList _mainSongList;
@@ -108,7 +108,7 @@ public partial class MainWindow : Window, IDisposable
 					songTitle = Configuration.Instance.LocalSongs.TryGetValue(currentSong, out var ls) ? $"[Local] {ls.Name}" : "[Local]";
 				else
 					songTitle = SongList.Instance.GetSongTitle(currentSong);
-				WindowName = $"Orchestrion - {songTitle}###Orchestrion";
+				WindowName = $"Orchestrion Aria - {songTitle}###Orchestrion";
 			}
 		}
 	}
@@ -118,7 +118,7 @@ public partial class MainWindow : Window, IDisposable
 		if (Configuration.Instance.ShowSongInTitleBar)
 		{
 			DalamudApi.PluginLog.Debug("[MainWindow.Root::UpdateInnSongInfo] Updating title bar");
-			WindowName = $"Orchestrion - {trackDtrName}###Orchestrion";
+			WindowName = $"Orchestrion Aria - {trackDtrName}###Orchestrion";
 		}
 	}
 

@@ -38,8 +38,6 @@ public partial class MainWindow
 
     private readonly FileDialogManager _fileDialogManager = new();
 
-    // ── Tab root ────────────────────────────────────────────────────────────────
-
     private void DrawLocalLibraryTab()
     {
         _fileDialogManager.Draw();
@@ -50,9 +48,9 @@ public partial class MainWindow
             Configuration.Instance.Save();
             DalamudApi.NotificationManager.AddNotification(new Notification
             {
-                Title   = "Orchestrion — Local Library",
+                Title   = "Orchestrion Aria: Local Library",
                 Content = "Import MP3 or WAV files to use as custom BGM replacements in-game.\n" +
-                          "Files are copied into plugin storage by default — your originals are never deleted.\n" +
+                          "Files are copied into plugin storage by default. Your originals are never deleted unless you choose to.\n" +
                           "You can adjust this behaviour under Settings → Local Library Settings.",
                 Type    = NotificationType.Info,
             });
@@ -65,11 +63,8 @@ public partial class MainWindow
         ImGui.EndChild();
     }
 
-    // ── Add section ─────────────────────────────────────────────────────────────
-
     private void DrawLocalLibraryAddSection()
     {
-        // ── Single file ──────────────────────────────────────────────────────
         ImGui.Spacing();
         ImGui.TextUnformatted("Single file");
         ImGui.SameLine();
@@ -115,7 +110,7 @@ public partial class MainWindow
 
         ImGui.Spacing();
 
-        // Add button — right-aligned
+        // Right-aligned
         var addText = "Add to library";
         RightAlignButton(ImGui.GetCursorPosY(), addText);
         var canAdd = !string.IsNullOrWhiteSpace(_localLibraryNewPath) && !string.IsNullOrWhiteSpace(_localLibraryNewName);
@@ -156,7 +151,6 @@ public partial class MainWindow
         ImGui.Separator();
         ImGui.Spacing();
 
-        // ── Bulk import ──────────────────────────────────────────────────────
         ImGui.TextUnformatted("Bulk import");
         ImGui.Spacing();
 
@@ -164,7 +158,7 @@ public partial class MainWindow
         if (ImGui.Button("Multiple files...##localmulti"))
             BrowseForMultipleFiles();
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Select multiple audio files at once.\nFilenames are used as display names — you can rename them individually afterwards.");
+            ImGui.SetTooltip("Select multiple audio files at once.\nFilenames are used as display names. You can rename them individually afterwards.");
         ImGui.SameLine();
         if (ImGui.Button("Folder...##localfolder"))
             BrowseForFolder();
@@ -172,7 +166,7 @@ public partial class MainWindow
             ImGui.SetTooltip("Select a folder to scan for audio files.\nAll MP3 and WAV files found inside (including subfolders) are imported.\nFilenames are used as display names.");
         ImGui.EndDisabled();
 
-        // Inline preview — shown after files are selected, replaces the buttons area
+        // Shown once files are selected
         if (_pendingBulkImportPaths != null)
         {
             ImGui.Spacing();
@@ -291,7 +285,6 @@ public partial class MainWindow
                 ImGui.SameLine();
             }
 
-            // Name — editable when renaming, plain text otherwise
             if (_renamingId == id)
             {
                 ImGui.SetNextItemWidth(ImGui.GetWindowWidth() * 0.55f);
@@ -422,8 +415,6 @@ public partial class MainWindow
             ImGui.CloseCurrentPopup();
         ImGui.EndPopup();
     }
-
-    // ── Helpers ──────────────────────────────────────────────────────────────────
 
     private bool IsDuplicateName(string name) =>
         Configuration.Instance.LocalSongs.Values.Any(s =>

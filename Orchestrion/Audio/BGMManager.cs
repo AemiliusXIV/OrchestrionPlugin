@@ -351,7 +351,7 @@ public static class BGMManager
     public static void RestoreStuckMuteIfAny()
     {
         if (!Configuration.Instance.LocalAudioMutedGameBgm) return;
-        DalamudApi.PluginLog.Information("[BGMManager] Detected leftover BGM mute from previous session — restoring.");
+        DalamudApi.PluginLog.Information("[BGMManager] Detected leftover BGM mute from previous session, restoring.");
         DalamudApi.GameConfig.System.Set("IsSndBgm", false);
         Configuration.Instance.LocalAudioMutedGameBgm = false;
         Configuration.Instance.Save();
@@ -374,7 +374,7 @@ public static class BGMManager
             _isPlayingLocalSong = false;
             _playingLocalSongId = 0;
             _isPlayingReplacement = false;
-            // Fade out audio then stop — StopLocalMute() is deferred to UpdateLocalFade completion
+            // Fade out audio then stop. UpdateLocalFade lifts the mute when the fade is done
             _localFadeMode = LocalFadeMode.FadeOut;
             _localFadeStartMs = Environment.TickCount64;
             _localFadeMultiplier = 1f;
