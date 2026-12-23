@@ -66,20 +66,10 @@ public static class BGMManager
     {
         DalamudApi.Framework.Update -= Update;
 
-        // Synchronously tear down local audio state — we cannot rely on fade-out
-        // completing because the framework Update loop has just been unhooked.
-        // If we leave the BGM muted here it persists in the game's character config.
-        if (_isPlayingLocalSong || _localFadeMode != LocalFadeMode.None)
-        {
-            LocalAudioPlayer.Stop();
-            _isPlayingLocalSong   = false;
-            _playingLocalSongId   = 0;
-            _isPlayingReplacement = false;
-            _localFadeMode        = LocalFadeMode.None;
-            _localFadeMultiplier  = 1f;
-        }
-        // Always restore the game BGM mute, regardless of how we got here
-        StopLocalMute();
+        // No fade-out here: Update is already unhooked, and a mute that stays on
+        // is saved in the game's own config.
+        if (_isPlayingLocalSong) _isPlayingReplacement = false;
+        EndLocalPlayback();
 
         Stop();
         LocalAudioPlayer.Dispose();
@@ -281,18 +271,32 @@ public static class BGMManager
         // Switching away from a local song to an in-game song (abort any fade)
         if (_isPlayingLocalSong || _localFadeMode != LocalFadeMode.None)
         {
-            LocalAudioPlayer.Stop();
-            StopLocalMute();
-            _isPlayingLocalSong = false;
-            _playingLocalSongId = 0;
-            _localFadeMode = LocalFadeMode.None;
-            _localFadeMultiplier = 1f;
+            EndLocalPlayback();
         }
 
         DalamudApi.PluginLog.Debug($"[Play] Playing {songId}");
         InvokeSongChanged(oldSongId, songId, secondSongId, oldSongId, oldPlayedByOrch: wasPlaying, playedByOrch: true);
         _bgmController.SetSong((ushort)songId);
         _isPlayingReplacement = isReplacement;
+    }
+
+    /// <summary>Stops local audio at once, without the fade.</summary>
+    private static void EndLocalPlayback()
+    {
+        LocalAudioPlayer.Stop();
+        StopLocalMute();
+        _isPlayingLocalSong = false;
+        _playingLocalSongId = 0;
+        _localFadeMode = LocalFadeMode.None;
+        _localFadeMultiplier = 1f;
+    }
+
+    /// <summary>Closes the file if it's playing or still fading out, so it can be deleted.</summary>
+    public static void ReleaseLocalFile(string filePath)
+    {
+        if (!LocalAudioPlayer.HasOpen(filePath)) return;
+        if (_isPlayingLocalSong) Stop();
+        EndLocalPlayback();
     }
 
     private static void MuteGameBgm()

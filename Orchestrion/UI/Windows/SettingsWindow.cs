@@ -80,6 +80,23 @@ public class SettingsWindow : Window
         // ImGui.PopItemWidth();
     }
     
+    private static void MigrateToStorage(bool deleteOriginals)
+    {
+        var (migrated, failed, kept) = Configuration.Instance.MigrateLocalSongsToStorage(deleteOriginals);
+        var lines = new List<string> { $"Copied {migrated} song(s) to plugin storage." };
+        if (failed > 0) lines.Add($"{failed} song(s) could not be copied and still use their original file.");
+        if (kept.Count > 0) lines.Add("Originals kept:\n" + string.Join("\n", kept.Take(5)));
+        if (kept.Count > 5) lines.Add($"... and {kept.Count - 5} more. The Dalamud log has the full list.");
+        foreach (var original in kept) DalamudApi.PluginLog.Information($"[LocalLibrary] Original kept: {original}");
+
+        DalamudApi.NotificationManager.AddNotification(new Notification
+        {
+            Title = "Orchestrion Aria: Local Library",
+            Content = string.Join("\n", lines),
+            Type = failed > 0 || kept.Count > 0 ? NotificationType.Warning : NotificationType.Success,
+        });
+    }
+
     public override void Draw()
 	{
         // ── General Settings ──────────────────────────────────────────────────
@@ -413,13 +430,7 @@ public class SettingsWindow : Window
                     ImGui.OpenPopup("Confirm migration##orchmigrateconfirm");
                 else
                 {
-                    var count = Configuration.Instance.MigrateLocalSongsToStorage(false);
-                    DalamudApi.NotificationManager.AddNotification(new Notification
-                    {
-                        Title = "Orchestrion — Local Library",
-                        Content = count > 0 ? $"Migrated {count} song(s) to plugin storage." : "All songs are already in plugin storage.",
-                        Type = count > 0 ? NotificationType.Success : NotificationType.Info,
-                    });
+                    MigrateToStorage(deleteOriginals: false);
                 }
             }
 
@@ -434,13 +445,7 @@ public class SettingsWindow : Window
                 ImGui.Spacing();
                 if (ImGui.Button("Yes, migrate and delete originals"))
                 {
-                    var count = Configuration.Instance.MigrateLocalSongsToStorage(true);
-                    DalamudApi.NotificationManager.AddNotification(new Notification
-                    {
-                        Title = "Orchestrion — Local Library",
-                        Content = count > 0 ? $"Migrated {count} song(s), originals deleted." : "Nothing to migrate.",
-                        Type = count > 0 ? NotificationType.Success : NotificationType.Info,
-                    });
+                    MigrateToStorage(deleteOriginals: true);
                     ImGui.CloseCurrentPopup();
                 }
                 ImGui.SameLine();

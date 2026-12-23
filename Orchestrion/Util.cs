@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Numerics;
 using System.Reflection;
 using Dalamud.Interface;
@@ -37,6 +38,12 @@ public static class Util
 		var size = ImGui.CalcTextSize(icon.ToIconString());
 		ImGui.PopFont();
 		return size;
+	}
+
+	public static bool IsSamePath(string a, string b)
+	{
+		if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) return false;
+		return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
 	}
 
 	public static bool SearchMatches(string searchText, int songId)

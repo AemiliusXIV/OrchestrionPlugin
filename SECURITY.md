@@ -15,10 +15,10 @@ to you as soon as I can.
   the plugin's config folder so they keep working if you move the originals.
 - Can remove a file, but only when you ask it to. If you tick the optional
   "delete original after importing" box, the plugin deletes that source file once
-  it has safely copied it into its own folder. Removing a song from the Local
-  Library deletes the copy the plugin made for it. Both are opt-in and ask for
-  confirmation first; the plugin never deletes anything on its own.
-
+  it has safely copied it into its own folder. "Migrate to storage" in the
+  settings has the same option. Removing a song from the Local Library deletes the
+  copy the plugin made for it. You always confirm first, and the plugin never
+  deletes anything on its own.
 - Downloads the community song-title spreadsheet on load (six public CSV sheets
   from Google Docs) so track names stay current. If the download fails, the
   plugin falls back to the copy bundled with it.

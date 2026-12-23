@@ -14,6 +14,9 @@ public static class LocalAudioPlayer
 
     public static bool IsPlaying => _waveOut?.PlaybackState == PlaybackState.Playing;
 
+    /// <summary>Windows won't delete a file while it's open here.</summary>
+    public static bool HasOpen(string filePath) => _audioReader != null && Util.IsSamePath(_audioReader.FileName, filePath);
+
     /// <summary>Current playback position of the active local file, or zero when nothing is loaded.</summary>
     public static TimeSpan CurrentTime => _audioReader?.CurrentTime ?? TimeSpan.Zero;
 

@@ -24,6 +24,7 @@ public partial class MainWindow
 
     // Bulk import state
     private string       _localLibraryImportStatus        = string.Empty;
+    private List<string> _localLibraryImportProblems      = new();
     private List<string> _pendingBulkImportPaths          = null;
     private string       _pendingBulkSourceDesc           = string.Empty;
     private bool         _pendingBulkDeleteOriginals      = false;
@@ -97,9 +98,7 @@ public partial class MainWindow
             ImGui.PopStyleColor();
         }
 
-        // Delete-original checkbox — only shown once a path is filled in, and
-        // only when imports are copied into storage (otherwise the original is
-        // the only copy and deleting it would break the entry).
+        // Without a copy in storage, the original is the only copy
         if (!string.IsNullOrWhiteSpace(_localLibraryNewPath) && Configuration.Instance.CopyLocalSongsToStorage)
         {
             ImGui.Spacing();
@@ -195,8 +194,6 @@ public partial class MainWindow
 
             ImGui.Spacing();
 
-            // Delete toggle — only visible now that files are chosen, and only
-            // when imports are copied into storage (see TryAddLocalSong).
             if (Configuration.Instance.CopyLocalSongsToStorage)
             {
                 var del = _pendingBulkDeleteOriginals;
@@ -224,10 +221,11 @@ public partial class MainWindow
                 var doDelete = _pendingBulkDeleteOriginals;
                 _pendingBulkImportPaths     = null;
                 _pendingBulkDeleteOriginals = false;
-                var added = BulkAddFiles(paths, deleteOriginals: doDelete);
-                _localLibraryImportStatus = doDelete
-                    ? $"Imported {added} song(s), originals deleted."
-                    : $"Imported {added} song(s).";
+                var (added, kept) = BulkAddFiles(paths, deleteOriginals: doDelete);
+                _localLibraryImportStatus = $"Imported {added} song(s).";
+                if (doDelete)
+                    _localLibraryImportStatus += $" Originals deleted: {added - kept.Count}.";
+                _localLibraryImportProblems = kept.Select(k => $"Original kept: {k}").ToList();
             }
             ImGui.SameLine();
             if (ImGui.Button("Cancel##bulkcancel"))
@@ -243,12 +241,26 @@ public partial class MainWindow
             ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.HealerGreen);
             ImGui.TextUnformatted(_localLibraryImportStatus);
             ImGui.PopStyleColor();
+            DrawImportProblems();
         }
 
         ImGui.Spacing();
     }
 
-    // ── Song list ────────────────────────────────────────────────────────────────
+    private void DrawImportProblems()
+    {
+        const int shown = 10;
+        ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudOrange);
+        foreach (var problem in _localLibraryImportProblems.Take(shown))
+            ImGui.TextWrapped(problem);
+        ImGui.PopStyleColor();
+
+        if (_localLibraryImportProblems.Count <= shown) return;
+        ImGui.TextUnformatted($"... and {_localLibraryImportProblems.Count - shown} more");
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Copy full list##localproblems"))
+            ImGui.SetClipboardText(string.Join("\n", _localLibraryImportProblems));
+    }
 
     private void DrawLocalLibraryList()
     {
@@ -404,13 +416,8 @@ public partial class MainWindow
 
         Configuration.Instance.AddLocalSong(name, path, duration);
 
-        // Only safe when the file was copied into storage; otherwise the library
-        // entry still points at the original and deleting it would kill the song.
-        if (deleteOriginal && Configuration.Instance.CopyLocalSongsToStorage)
-        {
-            try { File.Delete(path); }
-            catch (Exception ex) { DalamudApi.PluginLog.Warning(ex, $"[LocalLibrary] Could not delete original '{path}'"); }
-        }
+        if (deleteOriginal && Configuration.Instance.DeleteOriginal(path) is { } reason)
+            _localLibraryError = $"The song was added, but the original file was kept: {reason}.";
 
         _localLibraryNewPath       = string.Empty;
         _localLibraryNewName       = string.Empty;
@@ -466,9 +473,10 @@ public partial class MainWindow
             });
     }
 
-    private int BulkAddFiles(List<string> paths, bool deleteOriginals = false)
+    private (int Added, List<string> Kept) BulkAddFiles(List<string> paths, bool deleteOriginals = false)
     {
         var added = 0;
+        var kept = new List<string>();
         foreach (var path in paths)
         {
             if (!File.Exists(path)) continue;
@@ -477,20 +485,15 @@ public partial class MainWindow
                 var duration = LocalAudioPlayer.ReadDuration(path);
                 var name     = GetUniqueName(Path.GetFileNameWithoutExtension(path));
                 Configuration.Instance.AddLocalSong(name, path, duration);
-                // Same guard as TryAddLocalSong: without a copy in storage the
-                // original is the only copy.
-                if (deleteOriginals && Configuration.Instance.CopyLocalSongsToStorage)
-                {
-                    try { File.Delete(path); }
-                    catch (Exception ex) { DalamudApi.PluginLog.Warning(ex, $"[LocalLibrary] Could not delete original '{path}'"); }
-                }
                 added++;
+                if (deleteOriginals && Configuration.Instance.DeleteOriginal(path) is { } reason)
+                    kept.Add($"{Path.GetFileName(path)}: {reason}");
             }
             catch (Exception ex)
             {
                 DalamudApi.PluginLog.Warning(ex, $"[LocalLibrary] Skipping '{path}': {ex.Message}");
             }
         }
-        return added;
+        return (added, kept);
     }
 }

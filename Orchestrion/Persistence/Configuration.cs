@@ -4,6 +4,7 @@ using System.Linq;
 using Dalamud.Configuration;
 using Dalamud.Game.Text;
 using Newtonsoft.Json;
+using Orchestrion.Audio;
 using Orchestrion.Types;
 
 namespace Orchestrion.Persistence;
@@ -218,15 +219,52 @@ public class Configuration : IPluginConfiguration
             counter++;
         }
 
-        File.Copy(sourcePath, destPath);
+        try
+        {
+            File.Copy(sourcePath, destPath);
+        }
+        catch
+        {
+            // A full disk leaves half a file behind
+            try { File.Delete(destPath); } catch { /* the first error is the useful one */ }
+            throw;
+        }
         return destPath;
     }
 
     /// <summary>
     /// Returns true if the given path is inside the plugin's LocalSongs storage folder.
     /// </summary>
-    public static bool IsInStorage(string filePath) =>
-        filePath.StartsWith(LocalSongsStorageDir, StringComparison.OrdinalIgnoreCase);
+    public static bool IsInStorage(string filePath)
+    {
+        if (string.IsNullOrEmpty(filePath)) return false;
+        var storage = Path.GetFullPath(LocalSongsStorageDir) + Path.DirectorySeparatorChar;
+        return Path.GetFullPath(filePath).StartsWith(storage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool IsUsedByLibrary(string filePath) =>
+        LocalSongs.Values.Any(s => Util.IsSamePath(s.FilePath, filePath));
+
+    /// <summary>
+    /// Deletes a file that was copied into storage, unless the library still needs it.
+    /// Returns null when it's gone, otherwise the reason it was kept.
+    /// </summary>
+    public string? DeleteOriginal(string filePath)
+    {
+        if (IsInStorage(filePath)) return "it's in the plugin's own folder";
+        if (IsUsedByLibrary(filePath)) return "another song in the library uses it";
+        try
+        {
+            BGMManager.ReleaseLocalFile(filePath);
+            File.Delete(filePath);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            DalamudApi.PluginLog.Warning(ex, $"[LocalLibrary] Could not delete original '{filePath}'");
+            return ex.Message;
+        }
+    }
 
     /// <summary>
     /// Returns the number of local songs whose files exist but are not yet in plugin storage.
@@ -237,11 +275,13 @@ public class Configuration : IPluginConfiguration
     /// <summary>
     /// Copies all local songs not already in storage into the plugin's storage folder and
     /// updates their stored paths. Optionally deletes the original files afterwards.
-    /// Returns the number of songs successfully migrated.
+    /// Returns the number of songs copied, how many failed, and the originals that were kept.
     /// </summary>
-    public int MigrateLocalSongsToStorage(bool deleteOriginals)
+    public (int Migrated, int Failed, List<string> Kept) MigrateLocalSongsToStorage(bool deleteOriginals)
     {
         var migrated = 0;
+        var failed = 0;
+        var originals = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var song in LocalSongs.Values)
         {
             if (IsInStorage(song.FilePath)) continue;
@@ -249,21 +289,25 @@ public class Configuration : IPluginConfiguration
             try
             {
                 var newPath = CopyToStorage(song.FilePath);
-                if (deleteOriginals)
-                {
-                    try { File.Delete(song.FilePath); }
-                    catch (Exception ex) { DalamudApi.PluginLog.Warning(ex, $"[LocalLibrary] Could not delete original '{song.FilePath}'"); }
-                }
+                originals.Add(Path.GetFullPath(song.FilePath));
                 song.FilePath = newPath;
                 migrated++;
             }
             catch (Exception ex)
             {
                 DalamudApi.PluginLog.Warning(ex, $"[LocalLibrary] Could not migrate '{song.FilePath}'");
+                failed++;
             }
         }
         if (migrated > 0) Save();
-        return migrated;
+
+        // Only after saving: until then the config on disk still points at the originals
+        var kept = new List<string>();
+        if (deleteOriginals)
+            foreach (var original in originals)
+                if (DeleteOriginal(original) is { } reason)
+                    kept.Add($"{Path.GetFileName(original)}: {reason}");
+        return (migrated, failed, kept);
     }
 
     private int FindNextAvailableDisplayId()
