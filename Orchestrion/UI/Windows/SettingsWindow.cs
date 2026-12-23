@@ -26,6 +26,8 @@ public class SettingsWindow : Window
     private bool _importReplacements = true;
     private bool _importPlaylists = true;
     private string? _importSuccessMessage = null;
+    private int _songsOutside;
+    private long _songsOutsideCheckedAt;
 
 	public SettingsWindow() : base("Orchestrion Aria Settings###orchsettings", ImGuiWindowFlags.NoCollapse)
     {
@@ -414,7 +416,14 @@ public class SettingsWindow : Window
             ImGui.PopStyleColor();
         }
 
-        var songsOutside = Configuration.Instance.CountSongsOutsideStorage();
+        // Asks the disk about every song, so not on every frame
+        var now = Environment.TickCount64;
+        if (_songsOutsideCheckedAt == 0 || now - _songsOutsideCheckedAt > 2000)
+        {
+            _songsOutside = Configuration.Instance.CountSongsOutsideStorage();
+            _songsOutsideCheckedAt = now;
+        }
+        var songsOutside = _songsOutside;
         if (songsOutside > 0)
         {
             ImGui.Spacing();

@@ -38,8 +38,14 @@ public static class LocalAudioPlayer
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
     private static bool IsGameFocused()
-        => GetForegroundWindow() == System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
+    {
+        GetWindowThreadProcessId(GetForegroundWindow(), out var processId);
+        return processId == Environment.ProcessId;
+    }
 
     public static void Play(string filePath, float initialVolume = 1.0f)
     {
