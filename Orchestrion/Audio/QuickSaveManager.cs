@@ -35,7 +35,7 @@ public static class QuickSaveManager
         128, 129,       // Limsa Lominsa (Upper / Lower Decks)
         130, 131,       // Ul'dah (Steps of Nald / Steps of Thal)
         132, 133,       // Gridania (New / Old)
-        418,            // Foundation (Ishgard)
+        418, 419,       // Ishgard (Foundation / The Pillars)
         478,            // Idyllshire
         628,            // Kugane
         635,            // Rhalgr's Reach
@@ -47,7 +47,7 @@ public static class QuickSaveManager
         339,            // Mist
         340,            // The Lavender Beds
         341,            // The Goblet
-        649,            // Shirogane
+        641,            // Shirogane
         979,            // Empyreum
     };
 
