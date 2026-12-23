@@ -33,6 +33,7 @@ public class RenderableSongList
 		{
 			_listSource = listSource;	
 		}
+		_selected.Clear();
 	}
 
 	public void SetSearch(string searchText)
@@ -301,31 +302,32 @@ public class RenderableSongList
 		var all = Loc.Localize("All", "All");
 
 		var copy = string.Empty;
+		var gameSongs = _selected.Where(i => !LocalSong.IsLocalId(_listSource[i].Id)).ToHashSet();
 		
 		if (ImGui.BeginMenu(Loc.Localize("Copy", "Copy")))
 		{
 			if (ImGui.MenuItem(songId))
-				copy = BuildCopyString(_selected, s => s.Id.ToString());
+				copy = BuildCopyString(gameSongs, s => s.Id.ToString());
 			if (ImGui.MenuItem(songName))
-				copy = BuildCopyString(_selected, s => s.Name);
-			if (_selected.Select(songIndex => SongList.Instance.GetSong(_listSource[songIndex].Id)).Any(s => !string.IsNullOrEmpty(s.AlternateName)) 
+				copy = BuildCopyString(gameSongs, s => s.Name);
+			if (gameSongs.Select(songIndex => SongList.Instance.GetSong(_listSource[songIndex].Id)).Any(s => !string.IsNullOrEmpty(s.AlternateName)) 
 			    && ImGui.MenuItem(songAltName))
-				copy = BuildCopyString(_selected, s => s.AlternateName);
-			if (_selected.Select(songIndex => SongList.Instance.GetSong(_listSource[songIndex].Id)).Any(s => !string.IsNullOrEmpty(s.SpecialModeName))
+				copy = BuildCopyString(gameSongs, s => s.AlternateName);
+			if (gameSongs.Select(songIndex => SongList.Instance.GetSong(_listSource[songIndex].Id)).Any(s => !string.IsNullOrEmpty(s.SpecialModeName))
 			    && ImGui.MenuItem(songSpcModeTitle))
-				copy = BuildCopyString(_selected, s => s.SpecialModeName);
+				copy = BuildCopyString(gameSongs, s => s.SpecialModeName);
 			if (ImGui.MenuItem(songLocation))
-				copy = BuildCopyString(_selected, s => s.Locations);
+				copy = BuildCopyString(gameSongs, s => s.Locations);
 			if (ImGui.MenuItem(songAdditionalInfo))
-				copy = BuildCopyString(_selected, s => s.AdditionalInfo);
+				copy = BuildCopyString(gameSongs, s => s.AdditionalInfo);
 			if (ImGui.MenuItem(duration))
-				copy = BuildCopyString(_selected, s => $"{s.Duration:mm\\:ss}");
+				copy = BuildCopyString(gameSongs, s => $"{s.Duration:mm\\:ss}");
 			if (ImGui.MenuItem(songFilePath))
-				copy = BuildCopyString(_selected, s => s.FilePath);
+				copy = BuildCopyString(gameSongs, s => s.FilePath);
 			ImGui.Separator();
 			if (ImGui.MenuItem(all))
 			{
-				copy = BuildCopyString(_selected, s => $"{songId}: {s.Id}\n" +
+				copy = BuildCopyString(gameSongs, s => $"{songId}: {s.Id}\n" +
 				                                       $"{songName}: {s.Name}\n" +
 				                                       (string.IsNullOrEmpty(s.AlternateName) ? "" : $"{songAltName}: {s.AlternateName}\n") +
 				                                       (string.IsNullOrEmpty(s.SpecialModeName) ? "" : $"{songSpcModeTitle}: {s.SpecialModeName}\n") +
@@ -378,6 +380,6 @@ public class RenderableSongList
 			DalamudApi.PluginLog.Debug($"[BuildCopyString] Content extractor song {songId} done {sb}");
 		}
 		var text = sb.ToString();
-		return text[..^2];
+		return text.Length > 2 ? text[..^2] : string.Empty;
 	}
 }
