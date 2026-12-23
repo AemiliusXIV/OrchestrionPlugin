@@ -30,7 +30,7 @@ public partial class MainWindow
     private bool         _pendingBulkDeleteOriginals      = false;
 
     // List state
-    private readonly List<int> _localLibraryRemovalList = new();
+    private int    _deletingId     = 0;
     private int    _renamingId     = -1;
     private string _renameBuffer   = string.Empty;
 
@@ -271,6 +271,8 @@ public partial class MainWindow
             return;
         }
 
+        var openDeleteConfirm = false;
+
         foreach (var (id, localSong) in Configuration.Instance.LocalSongs)
         {
             ImGui.Spacing();
@@ -327,7 +329,10 @@ public partial class MainWindow
             }
             ImGui.SameLine();
             if (ImGui.Button($"{deleteText}##{id}"))
-                _localLibraryRemovalList.Add(id);
+            {
+                _deletingId       = id;
+                openDeleteConfirm = true;
+            }
 
             if (ImGui.BeginPopup($"localaddto##{id}"))
             {
@@ -343,12 +348,54 @@ public partial class MainWindow
             ImGui.Separator();
         }
 
-        if (_localLibraryRemovalList.Count > 0)
+        if (openDeleteConfirm)
+            ImGui.OpenPopup("Delete song##localdelete");
+        DrawDeleteConfirm();
+    }
+
+    private void DrawDeleteConfirm()
+    {
+        if (!ImGui.BeginPopupModal("Delete song##localdelete", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse)) return;
+
+        if (!Configuration.Instance.LocalSongs.TryGetValue(_deletingId, out var song))
         {
-            foreach (var id in _localLibraryRemovalList)
-                Configuration.Instance.RemoveLocalSong(id);
-            _localLibraryRemovalList.Clear();
+            ImGui.CloseCurrentPopup();
+            ImGui.EndPopup();
+            return;
         }
+
+        ImGui.TextUnformatted($"Delete \"{song.Name}\" from the Local Library?");
+        ImGui.TextUnformatted("Replacements that use it are removed too.");
+        ImGui.Spacing();
+
+        if (Configuration.Instance.RemovalDeletesFile(song))
+        {
+            ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudOrange);
+            ImGui.TextUnformatted("This also permanently deletes the plugin's copy of the file.");
+            ImGui.TextUnformatted("If you no longer have the original, this is your only copy.");
+            ImGui.PopStyleColor();
+        }
+        else
+        {
+            ImGui.TextUnformatted("The audio file itself stays where it is.");
+        }
+
+        ImGui.Spacing();
+        if (ImGui.Button("Delete##localdeleteyes"))
+        {
+            if (!Configuration.Instance.RemoveLocalSong(song.Id))
+                DalamudApi.NotificationManager.AddNotification(new Notification
+                {
+                    Title   = "Orchestrion Aria: Local Library",
+                    Content = $"\"{song.Name}\" was removed, but its file could not be deleted:\n{song.FilePath}",
+                    Type    = NotificationType.Warning,
+                });
+            ImGui.CloseCurrentPopup();
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Cancel##localdeleteno"))
+            ImGui.CloseCurrentPopup();
+        ImGui.EndPopup();
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────

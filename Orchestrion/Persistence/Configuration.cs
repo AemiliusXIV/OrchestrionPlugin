@@ -342,14 +342,20 @@ public class Configuration : IPluginConfiguration
         if (reassigned) Save();
     }
 
-    public void RemoveLocalSong(int id)
+    /// <summary>True if removing this song also deletes the file it plays.</summary>
+    public bool RemovalDeletesFile(LocalSong song) =>
+        IsInStorage(song.FilePath) &&
+        !LocalSongs.Values.Any(s => s.Id != song.Id && Util.IsSamePath(s.FilePath, song.FilePath));
+
+    /// <summary>
+    /// Removes a song from the library, with its stored file and the replacements that use it.
+    /// Returns false if the file could not be deleted.
+    /// </summary>
+    public bool RemoveLocalSong(int id)
     {
-        // If the file was copied into storage, delete it
-        if (LocalSongs.TryGetValue(id, out var song) && IsInStorage(song.FilePath))
-        {
-            try { File.Delete(song.FilePath); }
-            catch (Exception ex) { DalamudApi.PluginLog.Warning(ex, $"[LocalLibrary] Could not delete stored file '{song.FilePath}'"); }
-        }
+        if (!LocalSongs.TryGetValue(id, out var song)) return true;
+        var deleteFile = RemovalDeletesFile(song);
+        BGMManager.ReleaseLocalFile(song.FilePath);
 
         LocalSongs.Remove(id);
         // Clean up any replacements that pointed to this local song
@@ -357,6 +363,18 @@ public class Configuration : IPluginConfiguration
         foreach (var key in toRemove)
             SongReplacements.Remove(key);
         Save();
+
+        if (!deleteFile) return true;
+        try
+        {
+            File.Delete(song.FilePath);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            DalamudApi.PluginLog.Warning(ex, $"[LocalLibrary] Could not delete stored file '{song.FilePath}'");
+            return false;
+        }
     }
 
     public void Save()
