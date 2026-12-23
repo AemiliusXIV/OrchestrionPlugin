@@ -20,6 +20,7 @@ public class SettingsWindow : Window
     private bool _deleteOriginalsOnMigrate = false;
     private Configuration.OrchestrionImportPreview? _importPreview;
     private bool _importPreviewLoaded = false;
+    private bool _importUnreadable = false;
     private bool _importEditMode = false;
     private bool _importSettings = true;
     private bool _importReplacements = true;
@@ -476,6 +477,7 @@ public class SettingsWindow : Window
             _importPreview = Configuration.OrchestrionConfigExists()
                 ? Configuration.PeekOrchestrionImport()
                 : null;
+            _importUnreadable = _importPreview == null && Configuration.OrchestrionConfigExists();
             _importPreviewLoaded = true;
         }
 
@@ -487,7 +489,7 @@ public class SettingsWindow : Window
         var hasImportableData = _importPreview is { ReplacementCount: > 0 } ||
                                 (_importPreview?.PlaylistNames.Count ?? 0) > 0;
         var showImportSection = _importSuccessMessage != null ||
-                                (!Configuration.Instance.HasCompletedImport && (orchConflict || hasImportableData));
+                                (!Configuration.Instance.HasCompletedImport && (orchConflict || hasImportableData || _importUnreadable));
 
         if (showImportSection)
         {
@@ -512,6 +514,19 @@ public class SettingsWindow : Window
                     "Running both plugins at the same time will cause audio conflicts. " +
                     "Please disable it in /xlplugins first, then return here to import your settings.");
                 ImGui.PopStyleColor();
+            }
+            else if (_importUnreadable)
+            {
+                ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudOrange);
+                ImGui.TextWrapped(
+                    "Settings from a previous Orchestrion installation were found, but they couldn't be read, " +
+                    "so there is nothing to import. The Dalamud log has the details.");
+                ImGui.PopStyleColor();
+                if (ImGui.SmallButton("Don't show again##orchimportunreadable"))
+                {
+                    Configuration.Instance.HasCompletedImport = true;
+                    Configuration.Instance.Save();
+                }
             }
             else
             {

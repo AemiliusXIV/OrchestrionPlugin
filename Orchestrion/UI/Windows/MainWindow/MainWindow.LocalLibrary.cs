@@ -122,7 +122,7 @@ public partial class MainWindow
         ImGui.BeginDisabled(!canAdd);
         if (ImGui.Button(addText))
         {
-            if (_deleteOriginalOnImport)
+            if (_deleteOriginalOnImport && Configuration.Instance.CopyLocalSongsToStorage)
                 ImGui.OpenPopup("##orchsingledelconfirm");
             else
                 TryAddLocalSong(deleteOriginal: false);
@@ -207,7 +207,8 @@ public partial class MainWindow
                     ImGui.SetTooltip("Original files will be permanently deleted from their source\nlocations after being safely copied into plugin storage.");
             }
 
-            if (_pendingBulkDeleteOriginals)
+            var deleteOriginals = _pendingBulkDeleteOriginals && Configuration.Instance.CopyLocalSongsToStorage;
+            if (deleteOriginals)
             {
                 ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudOrange);
                 ImGui.TextUnformatted("Original files will be permanently deleted. This cannot be undone.");
@@ -216,18 +217,19 @@ public partial class MainWindow
 
             ImGui.Spacing();
 
-            var importLabel = _pendingBulkDeleteOriginals ? "Import and delete originals" : "Import";
+            var importLabel = deleteOriginals ? "Import and delete originals" : "Import";
             if (ImGui.Button(importLabel))
             {
                 var paths = _pendingBulkImportPaths;
-                var doDelete = _pendingBulkDeleteOriginals;
                 _pendingBulkImportPaths     = null;
                 _pendingBulkDeleteOriginals = false;
-                var (added, kept) = BulkAddFiles(paths, deleteOriginals: doDelete);
-                _localLibraryImportStatus = $"Imported {added} song(s).";
-                if (doDelete)
+                var (added, skipped, kept) = BulkAddFiles(paths, deleteOriginals: deleteOriginals);
+                _localLibraryImportStatus = $"Imported {added} of {paths.Count} file(s).";
+                if (deleteOriginals)
                     _localLibraryImportStatus += $" Originals deleted: {added - kept.Count}.";
-                _localLibraryImportProblems = kept.Select(k => $"Original kept: {k}").ToList();
+                _localLibraryImportProblems = skipped.Select(s => $"Skipped: {s}")
+                    .Concat(kept.Select(k => $"Original kept: {k}"))
+                    .ToList();
             }
             ImGui.SameLine();
             if (ImGui.Button("Cancel##bulkcancel"))
@@ -243,8 +245,8 @@ public partial class MainWindow
             ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.HealerGreen);
             ImGui.TextUnformatted(_localLibraryImportStatus);
             ImGui.PopStyleColor();
-            DrawImportProblems();
         }
+        DrawImportProblems();
 
         ImGui.Spacing();
     }
@@ -484,7 +486,16 @@ public partial class MainWindow
             return;
         }
 
-        Configuration.Instance.AddLocalSong(name, path, duration);
+        try
+        {
+            Configuration.Instance.AddLocalSong(name, path, duration);
+        }
+        catch (Exception ex)
+        {
+            _localLibraryError = $"Could not add the file: {ex.Message}";
+            DalamudApi.PluginLog.Warning(ex, $"[LocalLibrary] Failed to add '{path}'");
+            return;
+        }
 
         if (deleteOriginal && Configuration.Instance.DeleteOriginal(path) is { } reason)
             _localLibraryError = $"The song was added, but the original file was kept: {reason}.";
@@ -517,6 +528,7 @@ public partial class MainWindow
             {
                 if (!success || paths == null || paths.Count == 0) return;
                 _localLibraryImportStatus = string.Empty;
+                _localLibraryImportProblems.Clear();
                 _pendingBulkImportPaths   = paths;
                 _pendingBulkSourceDesc    = Path.GetDirectoryName(paths[0]) ?? string.Empty;
                 _pendingBulkDeleteOriginals = false;
@@ -532,24 +544,54 @@ public partial class MainWindow
             {
                 if (!success || string.IsNullOrEmpty(folder)) return;
                 _localLibraryImportStatus = string.Empty;
-                var files = Directory
-                    .EnumerateFiles(folder, "*.*", SearchOption.AllDirectories)
-                    .Where(f => { var ext = Path.GetExtension(f).ToLowerInvariant(); return ext == ".mp3" || ext == ".wav"; })
-                    .OrderBy(f => f)
-                    .ToList();
+                _localLibraryImportProblems.Clear();
+
+                List<string> files;
+                try
+                {
+                    files = Directory
+                        .EnumerateFiles(folder, "*", new EnumerationOptions
+                        {
+                            RecurseSubdirectories = true,
+                            IgnoreInaccessible    = true,
+                            AttributesToSkip      = FileAttributes.None,
+                        })
+                        .Where(f => { var ext = Path.GetExtension(f).ToLowerInvariant(); return ext == ".mp3" || ext == ".wav"; })
+                        .OrderBy(f => f)
+                        .ToList();
+                }
+                catch (Exception ex)
+                {
+                    DalamudApi.PluginLog.Warning(ex, $"[LocalLibrary] Could not search '{folder}'");
+                    _localLibraryImportProblems.Add($"Could not open that folder: {ex.Message}");
+                    return;
+                }
+
+                if (files.Count == 0)
+                {
+                    _localLibraryImportProblems.Add("No MP3 or WAV files that can be opened were found in that folder.");
+                    return;
+                }
+
                 _pendingBulkImportPaths     = files;
                 _pendingBulkSourceDesc      = folder;
                 _pendingBulkDeleteOriginals = false;
             });
     }
 
-    private (int Added, List<string> Kept) BulkAddFiles(List<string> paths, bool deleteOriginals = false)
+    private (int Added, List<string> Skipped, List<string> Kept) BulkAddFiles(List<string> paths, bool deleteOriginals = false)
     {
         var added = 0;
+        var skipped = new List<string>();
         var kept = new List<string>();
         foreach (var path in paths)
         {
-            if (!File.Exists(path)) continue;
+            if (!File.Exists(path))
+            {
+                skipped.Add($"{Path.GetFileName(path)}: file not found");
+                continue;
+            }
+
             try
             {
                 var duration = LocalAudioPlayer.ReadDuration(path);
@@ -562,8 +604,9 @@ public partial class MainWindow
             catch (Exception ex)
             {
                 DalamudApi.PluginLog.Warning(ex, $"[LocalLibrary] Skipping '{path}': {ex.Message}");
+                skipped.Add($"{Path.GetFileName(path)}: {ex.Message}");
             }
         }
-        return (added, kept);
+        return (added, skipped, kept);
     }
 }

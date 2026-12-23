@@ -385,10 +385,6 @@ public class Configuration : IPluginConfiguration
         DalamudApi.PluginInterface.SavePluginConfig(this);
     }
 
-    // -------------------------------------------------------------------------
-    // Import from the official Orchestrion plugin
-    // -------------------------------------------------------------------------
-
     /// <summary>
     /// A read-only snapshot of what PeekOrchestrionImport found in orchestrion.json,
     /// used to populate the confirmation popup before the user commits to importing.
@@ -399,9 +395,10 @@ public class Configuration : IPluginConfiguration
     /// Returns true if the original Orchestrion plugin's config file exists on disk.
     /// Used to conditionally show the import button in Settings.
     /// </summary>
-    public static bool OrchestrionConfigExists() =>
-        File.Exists(Path.Combine(
-            DalamudApi.PluginInterface.ConfigDirectory.Parent!.FullName, "orchestrion.json"));
+    public static bool OrchestrionConfigExists() => File.Exists(OldConfigPath);
+
+    private static string OldConfigPath =>
+        Path.Combine(DalamudApi.PluginInterface.ConfigDirectory.Parent!.FullName, "orchestrion.json");
 
     /// <summary>
     /// Reads orchestrion.json and returns a lightweight preview of what would be
@@ -410,13 +407,11 @@ public class Configuration : IPluginConfiguration
     /// </summary>
     public static OrchestrionImportPreview? PeekOrchestrionImport()
     {
-        var path = Path.Combine(
-            DalamudApi.PluginInterface.ConfigDirectory.Parent!.FullName, "orchestrion.json");
-        if (!File.Exists(path)) return null;
+        if (!OrchestrionConfigExists()) return null;
 
         try
         {
-            var obj = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(path));
+            var obj = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(OldConfigPath));
 
             var replacements = obj["SongReplacements"]?
                 .ToObject<Dictionary<int, SongReplacementEntry>>();
@@ -443,13 +438,11 @@ public class Configuration : IPluginConfiguration
     /// </summary>
     public int ImportFromOrchestrion(bool importSettings = true, bool importReplacements = true, bool importPlaylists = true)
     {
-        var oldConfigPath = Path.Combine(
-            DalamudApi.PluginInterface.ConfigDirectory.Parent!.FullName, "orchestrion.json");
-        if (!File.Exists(oldConfigPath)) return -1;
+        if (!OrchestrionConfigExists()) return -1;
 
         try
         {
-            var json = File.ReadAllText(oldConfigPath);
+            var json = File.ReadAllText(OldConfigPath);
             var obj  = Newtonsoft.Json.Linq.JObject.Parse(json);
 
             if (importSettings)
@@ -490,7 +483,7 @@ public class Configuration : IPluginConfiguration
                 if (chatTypeToken != null) ChatType = (XivChatType)chatTypeToken.ToObject<int>();
             }
 
-            // Song replacements — merge (existing entries are overwritten)
+            // Existing entries are overwritten
             var importedCount = 0;
             if (importReplacements)
             {
@@ -507,7 +500,7 @@ public class Configuration : IPluginConfiguration
                 }
             }
 
-            // Playlists — merge (existing playlists are overwritten by name)
+            // Existing playlists with the same name are overwritten
             if (importPlaylists)
             {
                 var playlistsToken = obj["Playlists"];
