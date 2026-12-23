@@ -73,11 +73,15 @@ public static class BGMManager
 
         // No fade-out here: Update is already unhooked, and a mute that stays on
         // is saved in the game's own config.
-        if (_isPlayingLocalSong) _isPlayingReplacement = false;
         EndLocalPlayback();
+        PlaylistManager.Reset();
 
-        Stop();
+        // Not Stop(): that starts the current song's replacement again, which would keep playing without us
+        if (_bgmController.PlayingSongId != 0)
+            _bgmController.SetSong(0);
+
         LocalAudioPlayer.Dispose();
+        _ipcManager.Dispose();
         OnSongChanged -= IpcUpdate;
         _innController.OnPlayingSongChanged -= HandleInnSongChanged;
         _bgmController.OnSongChanged -= HandleSongChanged;
@@ -178,6 +182,7 @@ public static class BGMManager
 
         if (PlayingSongId != 0 && !_isPlayingReplacement) return; // manually playing track (includes local songs)
         if (secondChanged && !currentChanged && !_isPlayingReplacement) return; // don't care about behind song if not playing replacement
+        if (!currentChanged && _isPlayingLocalSong) return; // Stop() below would end a local replacement for good
 
         if (!newHasReplacement) // user isn't playing and no replacement at all
         {
@@ -404,6 +409,7 @@ public static class BGMManager
         // If there was no replacement involved, we don't need to do anything else, just stop
         InvokeSongChanged(PlayingSongId, CurrentSongId, second, second, oldPlayedByOrch: true, playedByOrch: false);
         _bgmController.SetSong(0);
+        _isPlayingReplacement = false;
     }
 
     private static bool ReplacementsPaused =>
