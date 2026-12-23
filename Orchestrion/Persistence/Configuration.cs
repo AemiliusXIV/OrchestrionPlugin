@@ -320,7 +320,8 @@ public class Configuration : IPluginConfiguration
     }
 
     /// <summary>
-    /// Ensures every local song has a unique DisplayId that doesn't clash with a game song.
+    /// Gives every local song a unique DisplayId that doesn't clash with a game song, and takes
+    /// deleted local songs out of playlists. Their IDs can be given to a new song.
     /// Call this once after both SongList and Configuration are loaded.
     /// </summary>
     public void ValidateLocalSongIds()
@@ -339,8 +340,8 @@ public class Configuration : IPluginConfiguration
             }
             used.Add(song.DisplayId);
         }
-        if (reassigned) Save();
-    }
+        var removed = Playlists.Values.Sum(p => p.Songs.RemoveAll(s => LocalSong.IsLocalId(s) && !LocalSongs.ContainsKey(s)));
+        if (reassigned || removed > 0) Save();    }
 
     /// <summary>True if removing this song also deletes the file it plays.</summary>
     public bool RemovalDeletesFile(LocalSong song) =>
@@ -362,6 +363,8 @@ public class Configuration : IPluginConfiguration
         var toRemove = SongReplacements.Where(kv => kv.Value.ReplacementId == id).Select(kv => kv.Key).ToList();
         foreach (var key in toRemove)
             SongReplacements.Remove(key);
+        foreach (var playlist in Playlists.Values)
+            playlist.Songs.RemoveAll(s => s == id);
         Save();
 
         if (!deleteFile) return true;

@@ -388,7 +388,7 @@ public partial class MainWindow
         }
 
         ImGui.TextUnformatted($"Delete \"{song.Name}\" from the Local Library?");
-        ImGui.TextUnformatted("Replacements that use it are removed too.");
+        ImGui.TextUnformatted("It's also taken out of your playlists and replacements.");
         ImGui.Spacing();
 
         if (Configuration.Instance.RemovalDeletesFile(song))

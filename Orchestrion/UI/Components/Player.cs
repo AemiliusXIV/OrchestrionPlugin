@@ -35,7 +35,7 @@ public static class Player
 		
 		var currentTimeStr = $"{elapsed:mm\\:ss}";
 		var totalTimeStr = $"{total:mm\\:ss}";
-		var songNameStr = PlaylistManager.IsPlaying ? PlaylistManager.CurrentSong.Name : Loc.Localize("None", "None");
+		var songNameStr = PlaylistManager.IsPlaying ? Util.GetSongName(PlaylistManager.CurrentSongId, Util.Lang()) : Loc.Localize("None", "None");
 		var playlistNameStr = PlaylistManager.IsPlaying ? PlaylistManager.CurrentPlaylist.Name : Loc.Localize("None", "None");
 		var playlistTextFmt = Loc.Localize("FromPlaylist", "From: {0}");
 		var playlistTextStr = string.Format(playlistTextFmt, playlistNameStr);
