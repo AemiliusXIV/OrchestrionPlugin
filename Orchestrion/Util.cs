@@ -40,6 +40,28 @@ public static class Util
 		return size;
 	}
 
+	/// <summary>Looks up a local or game song's name. False if the song is unknown or has no name.</summary>
+	public static bool TryGetSongName(int songId, string languageCode, out string name)
+	{
+		name = string.Empty;
+		if (LocalSong.IsLocalId(songId))
+		{
+			if (Configuration.Instance.LocalSongs.TryGetValue(songId, out var localSong))
+				name = localSong.Name;
+		}
+		else if (SongList.Instance.TryGetSong(songId, out var song))
+		{
+			name = song.Strings.GetValueOrDefault(languageCode, song.Strings["en"]).Name;
+		}
+		return !string.IsNullOrEmpty(name);
+	}
+
+	public static string GetSongName(int songId, string languageCode)
+	{
+		if (TryGetSongName(songId, languageCode, out var name)) return name;
+		return LocalSong.IsLocalId(songId) ? "Deleted song" : $"Song {songId}";
+	}
+
 	public static bool IsSamePath(string a, string b)
 	{
 		if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) return false;

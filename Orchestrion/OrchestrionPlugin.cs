@@ -316,18 +316,7 @@ public unsafe class OrchestrionPlugin : IDalamudPlugin, IDisposable
 		if (songId == 0) return;
 		if (!DalamudApi.ClientState.IsLoggedIn) return;
 
-		string name;
-		if (LocalSong.IsLocalId(songId))
-		{
-			if (!Configuration.Instance.LocalSongs.TryGetValue(songId, out var localSong)) return;
-			name = localSong.Name;
-		}
-		else
-		{
-			if (!SongList.Instance.TryGetSong(songId, out var song)) return;
-			name = song.Strings[Configuration.Instance.ChatLanguageCode].Name;
-			if (string.IsNullOrEmpty(name)) return;
-		}
+		if (!Util.TryGetSongName(songId, Configuration.Instance.ChatLanguageCode, out var name)) return;
 
 		DalamudApi.ToastGui.ShowQuest($"{NativeNowPlayingPrefix}{name}");
 	}
@@ -619,23 +608,11 @@ public unsafe class OrchestrionPlugin : IDalamudPlugin, IDisposable
 		if (!Configuration.Instance.ShowSongInChat) return;
 		if (!DalamudApi.ClientState.IsLoggedIn) return;
 
-		if (LocalSong.IsLocalId(songId))
-		{
-			if (!Configuration.Instance.LocalSongs.TryGetValue(songId, out var localSong)) return;
-			_songEchoMsg = BuildChatMessageFormatted(Loc.Localize("NowPlayingEcho", "Now playing <i>{0}</i>."), localSong.Name, playedByOrch);
-			QuickSaveManager.AppendQuickSaveLinks(_songEchoMsg);
-			return;
-		}
-
-		if (!SongList.Instance.TryGetSong(songId, out var song)) return;
-		var songName = song.Strings[Configuration.Instance.ChatLanguageCode].Name;
+		if (!Util.TryGetSongName(songId, Configuration.Instance.ChatLanguageCode, out var songName)) return;
 
 		// the actual echoing is done during framework update
-		if (!string.IsNullOrEmpty(songName))
-		{
-			_songEchoMsg = BuildChatMessageFormatted(Loc.Localize("NowPlayingEcho", "Now playing <i>{0}</i>."), songName, playedByOrch);
-			QuickSaveManager.AppendQuickSaveLinks(_songEchoMsg);
-		}
+		_songEchoMsg = BuildChatMessageFormatted(Loc.Localize("NowPlayingEcho", "Now playing <i>{0}</i>."), songName, playedByOrch);
+		QuickSaveManager.AppendQuickSaveLinks(_songEchoMsg);
 	}
 
 	private void UpdateInnSongInfo(string trackDtrName, string trackChatName)

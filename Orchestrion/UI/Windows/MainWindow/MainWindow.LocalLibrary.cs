@@ -31,6 +31,8 @@ public partial class MainWindow
 
     // List state
     private int    _deletingId     = 0;
+    private readonly HashSet<int> _missingFiles = new();
+    private long   _missingFilesCheckedAt;
     private int    _renamingId     = -1;
     private string _renameBuffer   = string.Empty;
 
@@ -272,6 +274,7 @@ public partial class MainWindow
         }
 
         var openDeleteConfirm = false;
+        RefreshMissingFiles();
 
         foreach (var (id, localSong) in Configuration.Instance.LocalSongs)
         {
@@ -309,6 +312,13 @@ public partial class MainWindow
                 ImGui.TextUnformatted(localSong.FilePath);
             ImGui.TextUnformatted($"Duration: {localSong.Duration:mm\\:ss}");
             ImGui.PopStyleColor();
+
+            if (_missingFiles.Contains(id))
+            {
+                ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudRed);
+                ImGui.TextWrapped($"File missing: {localSong.FilePath}");
+                ImGui.PopStyleColor();
+            }
 
             var playText   = "Play";
             var addToText  = "Add to...";
@@ -351,6 +361,19 @@ public partial class MainWindow
         if (openDeleteConfirm)
             ImGui.OpenPopup("Delete song##localdelete");
         DrawDeleteConfirm();
+    }
+
+    // This list is drawn every frame, too often to ask the disk about every song
+    private void RefreshMissingFiles()
+    {
+        var now = Environment.TickCount64;
+        if (_missingFilesCheckedAt != 0 && now - _missingFilesCheckedAt < 2000) return;
+        _missingFilesCheckedAt = now;
+
+        _missingFiles.Clear();
+        foreach (var song in Configuration.Instance.LocalSongs.Values)
+            if (!File.Exists(song.FilePath))
+                _missingFiles.Add(song.Id);
     }
 
     private void DrawDeleteConfirm()

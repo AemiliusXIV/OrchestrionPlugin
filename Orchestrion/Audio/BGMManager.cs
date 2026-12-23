@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.IO;
 using CheapLoc;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Services;
@@ -30,6 +32,8 @@ public static class BGMManager
     private static long _localFadeStartMs;
     private const int LocalFadeDurationMs = 750;
     private static float _localFadeMultiplier = 1.0f;
+
+    private static readonly HashSet<int> _reportedUnplayable = new();
 
     public delegate void SongChanged(int oldSong, int currentSong, int oldSecondSong, int oldCurrentSong, bool oldPlayedByOrch, bool playedByOrchestrion);
     public static event SongChanged OnSongChanged;
@@ -209,13 +213,16 @@ public static class BGMManager
             toPlay = newSongReplacement.ReplacementId;
         }
         
-        Play(toPlay, isReplacement: true); // we only ever play a replacement here
+        var wasPlaying = PlayingSongId != 0;
+        if (!Play(toPlay, isReplacement: true) && !wasPlaying) // we only ever play a replacement here
+            InvokeSongChanged(oldSong, newSong, oldSecondSong, newSecondSong, oldPlayedByOrch: false, playedByOrch: false);
     }
 
-    public static void Play(int songId, bool isReplacement = false)
+    /// <summary>Returns false if it's a local song that can't be played.</summary>
+    public static bool Play(int songId, bool isReplacement = false)
     {
         // Estate orchestrions play over BGM, so trying to play BGM now is useless
-        if (InnMusicActive()) return;
+        if (InnMusicActive()) return true;
 
         var wasPlaying = PlayingSongId != 0;
         var oldSongId = CurrentAudibleSong;
@@ -226,24 +233,21 @@ public static class BGMManager
             if (!Configuration.Instance.LocalSongs.TryGetValue(songId, out var localSong))
             {
                 DalamudApi.PluginLog.Warning($"[Play] Local song ID {songId} not found in library");
-                return;
+                return false;
+            }
+
+            // Leave the current song alone, unless the game already moved on from it
+            if (!isReplacement && !File.Exists(localSong.FilePath))
+            {
+                ReportUnplayable(songId);
+                return false;
             }
 
             // Stop any current game BGM override
             if (_bgmController.PlayingSongId != 0)
                 _bgmController.SetSong(0);
 
-            // Cancel any in-progress fade and clean up previous local audio
-            if (_localFadeMode != LocalFadeMode.None)
-            {
-                LocalAudioPlayer.Stop();
-                StopLocalMute();
-                _localFadeMode = LocalFadeMode.None;
-            }
-            else if (_isPlayingLocalSong)
-            {
-                StopLocalMute();
-            }
+            EndLocalPlayback();
 
             DalamudApi.PluginLog.Debug($"[Play] Playing local song {songId} '{localSong.Name}'");
             MuteGameBgm();
@@ -253,11 +257,13 @@ public static class BGMManager
             }
             catch (Exception ex)
             {
-                // File is missing, corrupted, or unsupported — undo the mute we just applied
-                // so we don't leave the user with no audio at all.
-                DalamudApi.PluginLog.Warning(ex, $"[Play] Failed to play local song '{localSong.FilePath}' — restoring BGM");
-                StopLocalMute();
-                return;
+                DalamudApi.PluginLog.Warning(ex, $"[Play] Failed to play local song '{localSong.FilePath}', restoring BGM");
+                EndLocalPlayback();
+                _isPlayingReplacement = false;
+                ReportUnplayable(songId, once: isReplacement);
+                if (wasPlaying)
+                    InvokeSongChanged(oldSongId, CurrentSongId, secondSongId, secondSongId, oldPlayedByOrch: true, playedByOrch: false);
+                return false;
             }
             _localFadeMode = LocalFadeMode.FadeIn;
             _localFadeStartMs = Environment.TickCount64;
@@ -266,7 +272,7 @@ public static class BGMManager
             _playingLocalSongId = songId;
             _isPlayingReplacement = isReplacement;
             InvokeSongChanged(oldSongId, songId, secondSongId, oldSongId, oldPlayedByOrch: wasPlaying, playedByOrch: true);
-            return;
+            return true;
         }
 
         // Switching away from a local song to an in-game song (abort any fade)
@@ -279,6 +285,21 @@ public static class BGMManager
         InvokeSongChanged(oldSongId, songId, secondSongId, oldSongId, oldPlayedByOrch: wasPlaying, playedByOrch: true);
         _bgmController.SetSong((ushort)songId);
         _isPlayingReplacement = isReplacement;
+        return true;
+    }
+
+    /// <param name="once">For songs that start by themselves, so chat doesn't fill up.</param>
+    public static void ReportUnplayable(int songId, bool once = false)
+    {
+        if (!_reportedUnplayable.Add(songId) && once) return;
+
+        var name = Util.GetSongName(songId, Configuration.Instance.ChatLanguageCode);
+        var reason = "it isn't in the current game files";
+        if (LocalSong.IsLocalId(songId))
+            reason = Configuration.Instance.LocalSongs.TryGetValue(songId, out var localSong) && File.Exists(localSong.FilePath)
+                ? "its file can't be read"
+                : "its file is missing";
+        DalamudApi.ChatGui.PrintError($"[Orchestrion] Can't play \"{name}\": {reason}.");
     }
 
     /// <summary>Stops local audio at once, without the fade.</summary>

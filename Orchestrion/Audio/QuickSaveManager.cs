@@ -20,13 +20,9 @@ public static class QuickSaveManager
     private static DalamudLinkPayload _primaryPayload;
     private static DalamudLinkPayload _secondaryPayload;
 
-    // Songs saved since the last territory change — used for the area summary.
+    // Songs saved since the last territory change, for the area summary
     private static readonly List<(int Id, string Name)> _sessionSavedSongs = new();
     public static IReadOnlyList<(int Id, string Name)> SessionSavedSongs => _sessionSavedSongs;
-
-    // -------------------------------------------------------------------------
-    // Common zone exclusion list
-    // -------------------------------------------------------------------------
 
     /// <summary>
     /// Territory IDs for main city hubs and residential districts.
@@ -63,10 +59,6 @@ public static class QuickSaveManager
         Configuration.Instance.QuickSaveHideInCommonZones &&
         CommonZoneTerritoryIds.Contains(DalamudApi.ClientState.TerritoryType);
 
-    // -------------------------------------------------------------------------
-    // Lifecycle
-    // -------------------------------------------------------------------------
-
     public static void Initialize()
     {
         _primaryPayload   = DalamudApi.ChatGui.AddChatLinkHandler(PrimaryCommandId,   OnPrimaryLinkClicked);
@@ -79,19 +71,11 @@ public static class QuickSaveManager
         DalamudApi.ChatGui.RemoveChatLinkHandler(SecondaryCommandId);
     }
 
-    // -------------------------------------------------------------------------
-    // Chat link handlers
-    // -------------------------------------------------------------------------
-
     private static void OnPrimaryLinkClicked(uint _, SeString __)
         => SaveSong(BGMManager.CurrentAudibleSong, Configuration.Instance.QuickSavePrimaryPlaylist);
 
     private static void OnSecondaryLinkClicked(uint _, SeString __)
         => SaveSong(BGMManager.CurrentAudibleSong, Configuration.Instance.QuickSaveSecondaryPlaylist);
-
-    // -------------------------------------------------------------------------
-    // Core save logic
-    // -------------------------------------------------------------------------
 
     /// <summary>
     /// Saves <paramref name="songId"/> to <paramref name="playlistName"/>,
@@ -112,7 +96,7 @@ public static class QuickSaveManager
 
         playlist.AddSong(songId); // AddSong persists via Configuration.Save()
 
-        var name = ResolveSongName(songId);
+        var name = Util.GetSongName(songId, Configuration.Instance.ChatLanguageCode);
         _sessionSavedSongs.Add((songId, name));
 
         if (Configuration.Instance.QuickSaveConfirmationEcho)
@@ -131,10 +115,6 @@ public static class QuickSaveManager
 
         return playlist.Name;
     }
-
-    // -------------------------------------------------------------------------
-    // Chat echo injection
-    // -------------------------------------------------------------------------
 
     /// <summary>
     /// Appends Quick Save link payload(s) to an already-built <see cref="SeString"/>.
@@ -166,25 +146,5 @@ public static class QuickSaveManager
         msg.Payloads.Add(new TextPayload("]"));
     }
 
-    // -------------------------------------------------------------------------
-    // Session tracking
-    // -------------------------------------------------------------------------
-
     public static void ClearSessionSaves() => _sessionSavedSongs.Clear();
-
-    // -------------------------------------------------------------------------
-    // Helpers
-    // -------------------------------------------------------------------------
-
-    private static string ResolveSongName(int songId)
-    {
-        if (LocalSong.IsLocalId(songId))
-            return Configuration.Instance.LocalSongs.TryGetValue(songId, out var ls)
-                ? ls.Name
-                : $"Local Song {songId}";
-
-        return SongList.Instance.TryGetSong(songId, out var song)
-            ? song.Strings[Configuration.Instance.ChatLanguageCode].Name
-            : $"Song {songId}";
-    }
 }
