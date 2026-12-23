@@ -289,7 +289,14 @@ public class SettingsWindow : Window
         var playlistNames = Configuration.Instance.Playlists.Keys.ToList();
         DropDown("##qs_pplaylist",
             () => Configuration.Instance.QuickSavePrimaryPlaylist,
-            s => Configuration.Instance.QuickSavePrimaryPlaylist = s,
+            s =>
+            {
+                if (s == Configuration.Instance.QuickSavePrimaryPlaylist) return;
+                Configuration.Instance.QuickSavePrimaryPlaylist = s;
+                // Clearing is on by default, and this can be a playlist someone built by hand
+                Configuration.Instance.QuickSaveClearOnLogout = false;
+                Configuration.Instance.QuickSaveClearOnCharacterSwitch = false;
+            },
             s => s == Configuration.Instance.QuickSavePrimaryPlaylist,
             playlistNames);
         ImGui.SameLine();
