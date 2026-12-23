@@ -14,11 +14,8 @@ namespace Orchestrion.Audio;
 /// </summary>
 public static class QuickSaveManager
 {
-    private const uint PrimaryCommandId   = 1;
-    private const uint SecondaryCommandId = 2;
-
-    private static DalamudLinkPayload _primaryPayload;
-    private static DalamudLinkPayload _secondaryPayload;
+    // One link per song and playlist slot, so an older chat message still saves the song it names
+    private static readonly Dictionary<(int SongId, bool Secondary), DalamudLinkPayload> _links = new();
 
     // Songs saved since the last territory change, for the area summary
     private static readonly List<(int Id, string Name)> _sessionSavedSongs = new();
@@ -59,33 +56,31 @@ public static class QuickSaveManager
         Configuration.Instance.QuickSaveHideInCommonZones &&
         CommonZoneTerritoryIds.Contains(DalamudApi.ClientState.TerritoryType);
 
-    public static void Initialize()
-    {
-        _primaryPayload   = DalamudApi.ChatGui.AddChatLinkHandler(PrimaryCommandId,   OnPrimaryLinkClicked);
-        _secondaryPayload = DalamudApi.ChatGui.AddChatLinkHandler(SecondaryCommandId, OnSecondaryLinkClicked);
-    }
-
     public static void Dispose()
     {
-        DalamudApi.ChatGui.RemoveChatLinkHandler(PrimaryCommandId);
-        DalamudApi.ChatGui.RemoveChatLinkHandler(SecondaryCommandId);
+        DalamudApi.ChatGui.RemoveChatLinkHandler();
+        _links.Clear();
     }
 
-    private static void OnPrimaryLinkClicked(uint _, SeString __)
-        => SaveSong(BGMManager.CurrentAudibleSong, Configuration.Instance.QuickSavePrimaryPlaylist);
+    private static DalamudLinkPayload GetLink(int songId, bool secondary)
+    {
+        if (_links.TryGetValue((songId, secondary), out var link)) return link;
 
-    private static void OnSecondaryLinkClicked(uint _, SeString __)
-        => SaveSong(BGMManager.CurrentAudibleSong, Configuration.Instance.QuickSaveSecondaryPlaylist);
+        link = DalamudApi.ChatGui.AddChatLinkHandler((uint)_links.Count + 1, (_, _) => SaveSong(songId,
+            secondary ? Configuration.Instance.QuickSaveSecondaryPlaylist : Configuration.Instance.QuickSavePrimaryPlaylist));
+        return _links[(songId, secondary)] = link;
+    }
 
     /// <summary>
     /// Saves <paramref name="songId"/> to <paramref name="playlistName"/>,
     /// auto-creating the playlist if it does not exist.
     /// Prints a confirmation echo if enabled and records the save for the area summary.
-    /// Returns the resolved playlist name, or null if songId is 0 (nothing playing).
+    /// Returns the resolved playlist name, or null if there is no song to save.
     /// </summary>
     public static string? SaveSong(int songId, string playlistName)
     {
-        if (songId == 0) return null;
+        if (Util.IsSilence(songId)) return null;
+        if (LocalSong.IsLocalId(songId) && !Configuration.Instance.LocalSongs.ContainsKey(songId)) return null;
 
         if (!Configuration.Instance.TryGetPlaylist(playlistName, out var playlist))
         {
@@ -119,16 +114,14 @@ public static class QuickSaveManager
     /// <summary>
     /// Appends Quick Save link payload(s) to an already-built <see cref="SeString"/>.
     /// Call this immediately after constructing the echo message in OrchestrionPlugin.
-    /// No-ops when QuickSaveShowInChat is off or Initialize has not been called yet.
     /// </summary>
-    public static void AppendQuickSaveLinks(SeString msg)
+    public static void AppendQuickSaveLinks(SeString msg, int songId)
     {
         if (!Configuration.Instance.QuickSaveShowInChat) return;
-        if (_primaryPayload == null) return;
         if (IsHiddenByZone()) return;
 
         msg.Payloads.Add(new TextPayload(" ["));
-        msg.Payloads.Add(_primaryPayload);
+        msg.Payloads.Add(GetLink(songId, secondary: false));
         msg.Payloads.Add(new UIForegroundPayload(576));
         msg.Payloads.Add(new TextPayload(Configuration.Instance.QuickSavePrimaryLabel));
         msg.Payloads.Add(new UIForegroundPayload(0));
@@ -138,7 +131,7 @@ public static class QuickSaveManager
         if (!Configuration.Instance.QuickSaveTwoActionMode) return;
 
         msg.Payloads.Add(new TextPayload(" ["));
-        msg.Payloads.Add(_secondaryPayload);
+        msg.Payloads.Add(GetLink(songId, secondary: true));
         msg.Payloads.Add(new UIForegroundPayload(518));
         msg.Payloads.Add(new TextPayload(Configuration.Instance.QuickSaveSecondaryLabel));
         msg.Payloads.Add(new UIForegroundPayload(0));

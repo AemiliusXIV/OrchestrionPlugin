@@ -79,7 +79,7 @@ public static class Player
 
 		// Quick Save button(s)
 		var audibleSong = BGMManager.CurrentAudibleSong;
-		if (Configuration.Instance.QuickSaveShowInPlayer && audibleSong != 0 && !QuickSaveManager.IsHiddenByZone())
+		if (Configuration.Instance.QuickSaveShowInPlayer && !Util.IsSilence(audibleSong) && !BGMManager.InnMusicActive() && !QuickSaveManager.IsHiddenByZone())
 		{
 			var pLabel = Configuration.Instance.QuickSavePrimaryLabel;
 			var btnWidth = ImGui.CalcTextSize(pLabel).X + ImGui.GetStyle().FramePadding.X * 2;

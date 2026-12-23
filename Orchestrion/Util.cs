@@ -40,6 +40,9 @@ public static class Util
 		return size;
 	}
 
+	/// <summary>The song sheet has two entries called "None": 0 is no song, 1 is an empty track.</summary>
+	public static bool IsSilence(int songId) => songId is 0 or 1;
+
 	/// <summary>Looks up a local or game song's name. False if the song is unknown or has no name.</summary>
 	public static bool TryGetSongName(int songId, string languageCode, out string name)
 	{

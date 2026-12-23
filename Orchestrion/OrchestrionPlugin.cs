@@ -64,7 +64,6 @@ public unsafe class OrchestrionPlugin : IDalamudPlugin, IDisposable
 		BGMAddressResolver.Init();
 		BGMManager.OnSongChanged += OnSongChanged;
 		BGMManager.OnInnSongPlayed += UpdateInnSongInfo;
-		QuickSaveManager.Initialize();
 		DalamudApi.ClientState.TerritoryChanged += OnTerritoryChanged;
 
 		_windowSystem = new WindowSystem();
@@ -313,7 +312,7 @@ public unsafe class OrchestrionPlugin : IDalamudPlugin, IDisposable
 	private void ShowNowPlayingToast(int songId)
 	{
 		if (!Configuration.Instance.ShowSongInToast) return;
-		if (songId == 0) return;
+		if (Util.IsSilence(songId)) return;
 		if (!DalamudApi.ClientState.IsLoggedIn) return;
 
 		if (!Util.TryGetSongName(songId, Configuration.Instance.ChatLanguageCode, out var name)) return;
@@ -604,7 +603,7 @@ public unsafe class OrchestrionPlugin : IDalamudPlugin, IDisposable
 
 	private void UpdateChat(int songId, bool playedByOrch = false)
 	{
-		if (songId == 0) return;
+		if (Util.IsSilence(songId)) return;
 		if (!Configuration.Instance.ShowSongInChat) return;
 		if (!DalamudApi.ClientState.IsLoggedIn) return;
 
@@ -612,7 +611,7 @@ public unsafe class OrchestrionPlugin : IDalamudPlugin, IDisposable
 
 		// the actual echoing is done during framework update
 		_songEchoMsg = BuildChatMessageFormatted(Loc.Localize("NowPlayingEcho", "Now playing <i>{0}</i>."), songName, playedByOrch);
-		QuickSaveManager.AppendQuickSaveLinks(_songEchoMsg);
+		QuickSaveManager.AppendQuickSaveLinks(_songEchoMsg, songId);
 	}
 
 	private void UpdateInnSongInfo(string trackDtrName, string trackChatName)
@@ -633,7 +632,6 @@ public unsafe class OrchestrionPlugin : IDalamudPlugin, IDisposable
 			if (!Configuration.Instance.ShowSongInChat) return;
 			if (!DalamudApi.ClientState.IsLoggedIn) return;
 			_songEchoMsg = BuildChatMessageFormatted(Loc.Localize("NowPlayingEcho", "Now playing <i>{0}</i>."), trackChatName, false);
-			QuickSaveManager.AppendQuickSaveLinks(_songEchoMsg);
 		}
 	}
 
